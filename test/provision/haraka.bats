@@ -45,7 +45,22 @@ setup() {
   assert_success
   assert_output --partial "/data/log/maillog"
   # haraka.conf is the only place mail log retention is set
-  assert_line --regexp "^/data/log/maillog[[:space:]]+644[[:space:]]+21"
+  assert_line --regexp "^/data/log/maillog[[:space:]]+640[[:space:]]+21"
+}
+
+@test "configure_haraka_syslog creates the maillog as 640, and tightens an old one" {
+  configure_haraka_syslog
+  [ "$(_file_mode "$ZFS_DATA_MNT/haraka/log/maillog")" = "640" ]
+
+  chmod 644 "$ZFS_DATA_MNT/haraka/log/maillog"
+  configure_haraka_syslog
+  [ "$(_file_mode "$ZFS_DATA_MNT/haraka/log/maillog")" = "640" ]
+}
+
+@test "configure_haraka_log_rotation recreates the logs as 640" {
+  configure_haraka_log_rotation
+  run grep -E '^/(data|var)/log/' "$STAGE_MNT/etc/newsyslog.conf.d/haraka.conf"
+  refute_output --regexp "644"
 }
 
 # --- listen address follows IPv6 availability ---
