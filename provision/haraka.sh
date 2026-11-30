@@ -206,7 +206,7 @@ port=25
 # the relay plugin, limit's concurrency and connection-rate checks included.
 # Only limit's rcpt checks (rate_rcpt_sender, rate_rcpt, max_recipients, as set
 # in limit.ini) still apply, unless an earlier rcpt hook returns OK.
-HARAKA_RELAY_JAILS=${HARAKA_RELAY_JAILS:-"php wordpress"}
+HARAKA_RELAY_JAILS=${HARAKA_RELAY_JAILS-"php wordpress"}
 
 # The addresses of the provisioned jails in HARAKA_RELAY_JAILS. get_jail_ip4
 # answers for every name in JAIL_ORDERED_LIST, and asks DNS for any other.
@@ -223,18 +223,20 @@ haraka_relay_addresses()
 	done
 }
 
-# The ACL is the admin's lines plus MT6's. The shadow lists what MT6 wrote last
-# time, so an entry for a jail that left HARAKA_RELAY_JAILS, or moved, goes.
+# The ACL is the admin's lines plus MT6's. The shadow lists the lines MT6 added
+# last time, so the entry of a jail that left HARAKA_RELAY_JAILS, or moved, goes
+# and an entry the admin made is never taken.
 haraka_relay_allow()
 {
 	local _acl="$HARAKA_CONF/relay_acl_allow"
 	local _shadow="$_acl.mt6"
-	local _want _kept="" _line
+	local _want _kept="" _added="" _line
 
 	_want=$(haraka_relay_addresses)
 
 	if [ -f "$_acl" ]; then
-		while IFS= read -r _line; do
+		# || [ -n ]: the last line may lack its newline
+		while IFS= read -r _line || [ -n "$_line" ]; do
 			if [ -f "$_shadow" ] && grep -qxF "$_line" "$_shadow"; then continue; fi
 			_kept="$_kept$_line
 "
@@ -245,15 +247,21 @@ haraka_relay_allow()
 		if printf '%s' "$_kept" | grep -qxF "$_line"; then continue; fi
 		_kept="$_kept$_line
 "
+		_added="$_added$_line
+"
 	done
 
 	printf '%s' "$_kept" > "$_acl"
-	printf '%s\n' "$_want" > "$_shadow"
+	printf '%s' "$_added" > "$_shadow"
 }
 
 configure_haraka_relay()
 {
-	if [ -z "$HARAKA_RELAY_JAILS" ]; then return; fi
+	if [ -z "$HARAKA_RELAY_JAILS" ]; then
+		# opted out: take back what MT6 allowed
+		if [ -f "$HARAKA_CONF/relay_acl_allow.mt6" ]; then haraka_relay_allow; fi
+		return
+	fi
 
 	tell_status "allowing jails to relay: $HARAKA_RELAY_JAILS"
 

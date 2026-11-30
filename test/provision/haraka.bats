@@ -699,3 +699,60 @@ relay_jails() {
   assert_line "acl=true"
   assert_line "force_routing=x"
 }
+
+@test "HARAKA_RELAY_JAILS set to empty in the environment is not replaced by the default" {
+  export HARAKA_RELAY_JAILS=""
+  provision_fns haraka preinstall_checks
+  [ "${HARAKA_RELAY_JAILS+set}" = set ]
+  [ -z "$HARAKA_RELAY_JAILS" ]
+  mkdir -p "$ZFS_JAIL_MNT/php" "$ZFS_JAIL_MNT/wordpress"
+
+  configure_haraka_relay
+
+  [ ! -e "$HARAKA_CONF/relay_acl_allow" ]
+  [ ! -e "$HARAKA_CONF/relay.ini" ]
+}
+
+@test "an unset HARAKA_RELAY_JAILS defaults to php and wordpress" {
+  unset HARAKA_RELAY_JAILS
+  provision_fns haraka preinstall_checks
+  [ "$HARAKA_RELAY_JAILS" = "php wordpress" ]
+}
+
+@test "emptying HARAKA_RELAY_JAILS removes the entries MT6 added, and keeps the admin's" {
+  unset PUBLIC_IP6
+  relay_jails
+  printf '192.0.2.7/32\n' >> "$HARAKA_CONF/relay_acl_allow"
+  configure_haraka_relay
+
+  relay_jails ""
+  configure_haraka_relay
+
+  run cat "$HARAKA_CONF/relay_acl_allow"
+  assert_output "192.0.2.7/32"
+}
+
+@test "configure_haraka_relay keeps a last admin line that has no newline" {
+  unset PUBLIC_IP6
+  printf '192.0.2.7/32\n192.0.2.8/32' > "$HARAKA_CONF/relay_acl_allow"
+  relay_jails
+  configure_haraka_relay
+
+  run cat "$HARAKA_CONF/relay_acl_allow"
+  assert_line "192.0.2.7/32"
+  assert_line "192.0.2.8/32"
+}
+
+@test "an entry the admin made is not taken when its jail leaves the list" {
+  unset PUBLIC_IP6
+  printf '%s/32\n' "$(get_jail_ip4 php)" > "$HARAKA_CONF/relay_acl_allow"
+  relay_jails
+  configure_haraka_relay
+
+  relay_jails wordpress
+  configure_haraka_relay
+
+  run cat "$HARAKA_CONF/relay_acl_allow"
+  assert_line "$(get_jail_ip4 php)/32"
+  assert_line "$(get_jail_ip4 wordpress)/32"
+}
