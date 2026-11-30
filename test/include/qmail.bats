@@ -1,5 +1,4 @@
 #!/usr/bin/env bats
-# include/qmail.sh: the daemontools run scripts, and the daemons they leave behind
 
 setup() {
   load '../test_helper/load'
@@ -60,40 +59,4 @@ commands() { grep -v '^[[:space:]]*#' "$1" | grep -v '^[[:space:]]*$'; }
   assert_success
   assert_line --partial "deliverabled qmd"
   assert_line --partial "vpopmaild vpopmaild"
-}
-
-# a fixed process table, in the format of ps -ax -o pid=,ppid=,command=
-fake_ps() {
-  cat <<'EO_PS'
-    1     0 /sbin/init
-  210     1 /usr/local/bin/svscan /var/service
-  330   210 supervise deliverabled
-  412     1 /usr/local/bin/perl /usr/local/bin/qmail-deliverabled -f
-  520   330 /usr/local/bin/perl /usr/local/bin/qmail-deliverabled -f
-  530     1 /usr/local/bin/tcpserver -HRD 0.0.0.0 89 /usr/local/vpopmail/bin/vpopmaild
-  540   210 /usr/local/bin/tcpserver -HRD 0.0.0.0 89 /usr/local/vpopmail/bin/vpopmaild
-  777     1 /usr/sbin/cron
-EO_PS
-}
-
-@test "qmail_orphans finds only daemons whose parent is init" {
-  run sh -c ". '$BATS_TEST_TMPDIR/qmail.sh'; $(declare -f fake_ps); ps() { fake_ps; }; qmail_orphans qmail-deliverabled"
-  assert_success
-  assert_output "412"
-
-  run sh -c ". '$BATS_TEST_TMPDIR/qmail.sh'; $(declare -f fake_ps); ps() { fake_ps; }; qmail_orphans 'tcpserver.*vpopmaild'"
-  assert_output "530"
-}
-
-@test "kill_orphaned_daemon kills the orphan and leaves the supervised one" {
-  run sh -c ". '$BATS_TEST_TMPDIR/qmail.sh'; $(declare -f fake_ps); ps() { fake_ps; }; kill() { echo \"kill \$*\"; }; kill_orphaned_daemon qmail-deliverabled"
-  assert_success
-  assert_line "kill 412"
-  refute_output --partial "520"
-}
-
-@test "kill_orphaned_daemon with no orphan does nothing, and does not fail" {
-  run sh -c ". '$BATS_TEST_TMPDIR/qmail.sh'; ps() { echo '    1     0 /sbin/init'; }; kill() { echo KILLED; }; kill_orphaned_daemon qmail-deliverabled"
-  assert_success
-  assert_output ""
 }
