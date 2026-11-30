@@ -13,6 +13,7 @@ refer to [https://github.com/msimerson/Mail-Toaster-6/commits/master](https://gi
 - haraka: create dkim.ini with signing enabled; publish config/dkim/<domain>/dns before reprovisioning
 - haraka: set config/me to the toaster hostname
 - vpopmail: deliverabled and vpopmaild run scripts exec without a pipe
+- haraka: create and rotate maillog and haraka.log as 640
 - mariadb: upgrade to 12.3 LTS, snapshot data before the upgrade, run mariadb-upgrade
 - mysql: drop innodb_file_per_table and innodb_checksum_algorithm=none from extra.cnf
 - clamav: unofficial sigs install gsed, which the script requires on FreeBSD

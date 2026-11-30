@@ -131,7 +131,9 @@ mail.info					/data/log/maillog
 #*.*			@syslog
 EO_SYSLOG
 
+	# holds addresses and message ids
 	touch "$_logdir/maillog"
+	chmod 640 "$_logdir/maillog"
 }
 
 # Haraka's main section is the keys above the first [section], plus [main]
@@ -645,8 +647,8 @@ configure_haraka_log_rotation()
 
 	tell_status "configuring haraka log rotation"
 	store_config "$STAGE_MNT/etc/newsyslog.conf.d/haraka.conf" "overwrite" <<EO_HARAKA
-/data/log/maillog			644  21	   *	@T00  JC
-/var/log/haraka.log			644  21	   *	@T00  JC
+/data/log/maillog			640  21	   *	@T00  JC
+/var/log/haraka.log			640  21	   *	@T00  JC
 EO_HARAKA
 }
 
