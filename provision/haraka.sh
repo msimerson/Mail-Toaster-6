@@ -131,30 +131,9 @@ mail.info					/data/log/maillog
 #*.*			@syslog
 EO_SYSLOG
 
-	# the mail log holds addresses and message ids: not for other users
+	# holds addresses and message ids
 	touch "$_logdir/maillog"
 	chmod 640 "$_logdir/maillog"
-}
-
-# At level info Haraka logs the params of every hook that does not continue: the
-# base64 password of an AUTH LOGIN. No setting omits params, so log at notice. Any
-# other level is the admin's choice. Haraka reads the level case-insensitively.
-configure_haraka_log_level()
-{
-	local _ini="$HARAKA_CONF/log.ini"
-
-	if [ ! -f "$_ini" ]; then
-		store_config "$_ini" <<EO_LOG_INI
-[main]
-level=notice
-EO_LOG_INI
-		return
-	fi
-
-	if grep -q '^level[[:space:]]*=[[:space:]]*[Ii][Nn][Ff][Oo][[:space:]]*$' "$_ini"; then
-		tell_status "haraka: logging at notice, info logs AUTH credentials"
-		sed_inplace -e 's/^level[[:space:]]*=[[:space:]]*[Ii][Nn][Ff][Oo][[:space:]]*$/level=notice/' "$_ini"
-	fi
 }
 
 # Haraka's main section is the keys above the first [section], plus [main]
@@ -756,7 +735,6 @@ configure_haraka()
 	configure_haraka_plugins
 	configure_haraka_limit
 	configure_haraka_syslog
-	configure_haraka_log_level
 	configure_haraka_vpopmail
 	configure_haraka_smtp_forward
 	configure_haraka_qmail_deliverable

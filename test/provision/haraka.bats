@@ -63,47 +63,6 @@ setup() {
   refute_output --regexp "644"
 }
 
-# --- credentials stay out of the log ---
-
-@test "configure_haraka_log_level moves the stock info level to notice" {
-  printf '[main]\n\n; level=data, protocol, debug, info\nlevel=info\n\ntimestamps=false\n' > "$HARAKA_CONF/log.ini"
-  configure_haraka_log_level
-
-  run cat "$HARAKA_CONF/log.ini"
-  assert_line "level=notice"
-  refute_output --partial "level=info"
-  assert_line "timestamps=false"
-}
-
-@test "configure_haraka_log_level moves info in any case, and with spaces, to notice" {
-  local _l
-  for _l in INFO Info "info " "level = INFO"; do
-    case "$_l" in level*) printf '[main]\n%s\n' "$_l" > "$HARAKA_CONF/log.ini" ;;
-      *) printf '[main]\nlevel=%s\n' "$_l" > "$HARAKA_CONF/log.ini" ;; esac
-    configure_haraka_log_level
-    run cat "$HARAKA_CONF/log.ini"
-    assert_line "level=notice"
-  done
-}
-
-@test "configure_haraka_log_level writes a log.ini when there is none" {
-  rm -f "$HARAKA_CONF/log.ini"
-  configure_haraka_log_level
-  run cat "$HARAKA_CONF/log.ini"
-  assert_line "[main]"
-  assert_line "level=notice"
-}
-
-@test "configure_haraka_log_level keeps a level the admin chose" {
-  local _l
-  for _l in debug warn notice; do
-    printf '[main]\nlevel=%s\n' "$_l" > "$HARAKA_CONF/log.ini"
-    configure_haraka_log_level
-    run cat "$HARAKA_CONF/log.ini"
-    assert_line "level=$_l"
-  done
-}
-
 # --- listen address follows IPv6 availability ---
 
 @test "haraka_listen_addr follows IPv6 availability" {
