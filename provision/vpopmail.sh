@@ -77,6 +77,8 @@ install_nginx_vpopmail()
 		index index.html;
 
 $(nginx_listen 80)
+
+$(nginx_deny_dotfiles)
 "
 	# single quoted, the $variables below are nginx's, not the shell's
 	_NGINX_SERVER="$_NGINX_SERVER"'

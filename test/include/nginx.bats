@@ -396,3 +396,16 @@ _configure_logs() {
   run grep -E '^/var/log/nginx/\*\.log[[:space:]]' "$STAGE_MNT/etc/newsyslog.conf.d/nginx.conf"
   assert_success
 }
+
+@test "configure_nginx_server_d - hides dotfiles ahead of the server's locations" {
+  export ZFS_DATA_MNT="$BATS_TEST_TMPDIR"
+  export PUBLIC_IP6=""
+  export _NGINX_SERVER='location ~ \.php$ { return 200; }'
+
+  configure_nginx_server_d myjail
+
+  local _conf="$BATS_TEST_TMPDIR/myjail/etc/nginx/server.d/myjail.conf"
+  run grep -e 'location ~ /\\.(?!well-known/) {' -e 'location ~ \\.php' "$_conf"
+  assert_line --index 0 --partial 'well-known'
+  assert_line --index 1 --partial '.php'
+}

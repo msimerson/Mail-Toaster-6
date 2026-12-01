@@ -68,6 +68,12 @@ nginx_listen()
 		"$_port" "$_opts" "$_c6" "$_port" "$_opts"
 }
 
+# ahead of the server's other regex locations: nginx takes the first that matches
+nginx_deny_dotfiles()
+{
+	printf '\t\tlocation ~ /\\.(?!well-known/) {\n\t\t\treturn 404;\n\t\t}\n'
+}
+
 contains() {
 	string="$1"
 	substring="$2"
@@ -89,13 +95,11 @@ configure_nginx_server_d()
 	# no more proxy protocol on backends, since nginx can't
 	# send proxy protocol AND route URIs at the same time
 	local _prefix; _prefix="server {
-$(nginx_listen 80)"
+$(nginx_listen 80)
 
-	local _suffix='location ~ /\.ht {
-			deny  all;
-		}
+$(nginx_deny_dotfiles)"
 
-		error_page   500 502 503 504  /50x.html;
+	local _suffix='error_page   500 502 503 504  /50x.html;
 		location = /50x.html {
 			root   /usr/local/www/nginx-dist;
 		}

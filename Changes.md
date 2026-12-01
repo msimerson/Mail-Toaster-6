@@ -14,6 +14,7 @@ refer to [https://github.com/msimerson/Mail-Toaster-6/commits/master](https://gi
 - haraka: set config/me to the toaster hostname
 - vpopmail: deliverabled and vpopmaild run scripts exec without a pipe
 - haraka: let php and wordpress jails relay
+- nginx: server blocks return 404 for dotfiles, .well-known excepted
 - rspamd: keep the admin's config across a reprovision
 - haraka: create and rotate maillog and haraka.log as 640
 - mariadb: upgrade to 12.3 LTS, snapshot data before the upgrade, run mariadb-upgrade
