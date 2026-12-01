@@ -40,12 +40,45 @@ _file_mode()
 	esac
 }
 
+# A jail's root owns what is under its jail and data mounts, and the host
+# resolves a symlink there against its own root: a write or a copy through
+# one reaches a host file, or another jail's.
+path_stays_in_jail()
+{
+	local _mnt _rel _root _real
+	for _mnt in "$ZFS_DATA_MNT" "$ZFS_JAIL_MNT"; do
+		if [ -z "$_mnt" ]; then continue; fi
+		case "$1" in "$_mnt"/*/*) ;; *) continue ;; esac
+
+		_rel=${1#"$_mnt"/}
+		_root="$_mnt/${_rel%%/*}"
+		if [ ! -d "$_root" ]; then return 0; fi
+		if ! _root=$(realpath "$_root"); then return 1; fi
+
+		_real=$1
+		while [ ! -e "$_real" ] && [ ! -L "$_real" ]; do _real=$(dirname "$_real"); done
+		if ! _real=$(realpath "$_real" 2>/dev/null); then return 1; fi
+
+		case "$_real/" in "$_root"/*) return 0 ;; esac
+		return 1
+	done
+}
+
+assure_path_in_jail()
+{
+	if path_stays_in_jail "$1"; then return; fi
+	echo "ERROR: $1 leads out of its jail, refusing to touch it"
+	exit 1
+}
+
 backup_config()
 {
 	if [ ! -f "$1" ]; then return; fi
 
 	local _backup; _backup="$1.$(date +%Y.%m.%d)"
 	if [ -f "$_backup" ]; then return; fi
+	assure_path_in_jail "$1"
+	assure_path_in_jail "$_backup"
 
 	tell_status "backing up $1 to $_backup"
 	cp -p "$1" "$_backup"
@@ -56,6 +89,8 @@ store_config()
 	# $1 - path to config file, $2 - operation, STDIN is file contents
 	local _operation=${2:-""}
 	local _shadow="$1.mt6"
+	assure_path_in_jail "$1"
+	assure_path_in_jail "$_shadow"
 
 	# "update" reinstalls over a config that still matches what we generated
 	# last run, so an untouched file picks up template changes while an edited
@@ -203,6 +238,8 @@ preserve_file()
 	local _stage_cfg="${STAGE_MNT}/$_file_path"
 
 	if [ -f "$_active_cfg" ]; then
+		assure_path_in_jail "$_active_cfg"
+		assure_path_in_jail "$_stage_cfg"
 		tell_status "preserving $_active_cfg"
 		[ -d "$(dirname "$_stage_cfg")" ] || mkdir -p "$(dirname "$_stage_cfg")"
 		cp -p "$_active_cfg" "$_stage_cfg" || return 1

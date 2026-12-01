@@ -140,6 +140,7 @@ EO_SYSLOG
 haraka_ini_default()
 {
 	local _ini="$HARAKA_CONF/$1" _key="$2" _value="$3"
+	assure_path_in_jail "$_ini"
 
 	if awk -v key="$_key" '
 		BEGIN { inmain = 1 }
@@ -229,6 +230,8 @@ haraka_relay_allow()
 	local _acl="$HARAKA_CONF/relay_acl_allow"
 	local _shadow="$_acl.mt6"
 	local _want _kept="" _added="" _line
+	assure_path_in_jail "$_acl"
+	assure_path_in_jail "$_shadow"
 
 	_want=$(haraka_relay_addresses)
 
@@ -262,6 +265,7 @@ configure_haraka_relay()
 	fi
 
 	tell_status "allowing jails to relay: $HARAKA_RELAY_JAILS"
+	assure_path_in_jail "$HARAKA_CONF/plugins"
 
 	# first: a relaying client skips every later connect hook, limit's included
 	if ! grep -qs '^relay$' "$HARAKA_CONF/plugins"; then
@@ -272,6 +276,7 @@ configure_haraka_relay()
 	fi
 
 	local _ini="$HARAKA_CONF/relay.ini"
+	assure_path_in_jail "$_ini"
 	if [ ! -f "$_ini" ]; then
 		printf '[relay]\nacl=true\n' > "$_ini"
 	elif grep -q '^[;# ]*acl[[:space:]]*=' "$_ini"; then
@@ -782,6 +787,7 @@ configure_haraka_me()
 {
 	# haraka -i writes the jail's hostname, haraka, to config/me
 	local _me="$HARAKA_CONF/me" _cur=""
+	assure_path_in_jail "$_me"
 	if [ -f "$_me" ]; then _cur=$(tr -d '[:space:]' < "$_me"); fi
 
 	case "$_cur" in
