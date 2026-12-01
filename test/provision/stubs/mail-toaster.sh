@@ -158,6 +158,9 @@ install_acme_sh()          { :; }
 install_minimal_hosts()    { :; }
 
 # Config / util
+# the real ones: a stub that always allowed a write would hide the refusal
+eval "$(sed -n '/^path_stays_in_jail()/,/^}/p; /^assure_path_in_jail()/,/^}/p' \
+  "$(dirname "${BASH_SOURCE[0]}")/../../../include/util.sh")"
 sed_inplace()              { sed -i.bak "$@"; }
 store_config() {
   local _operation=${2:-""}
