@@ -13,3 +13,9 @@ setup() {
   assert_success
   assert_output --partial "NGINX_NEWSYSLOG"
 }
+
+@test "vpopmail - its nginx server hides dotfiles" {
+  install_nginx_vpopmail
+  run printf '%s' "$_NGINX_SERVER"
+  assert_output --partial 'location ~ /\.(?!well-known/) {'
+}

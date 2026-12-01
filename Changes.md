@@ -5,16 +5,18 @@ refer to [https://github.com/msimerson/Mail-Toaster-6/commits/master](https://gi
 
 ## 2026-11
 
+- letsencrypt: haproxy and haraka hooks keep the private key out of a predictable /tmp
+- le: an unedited installed hook is replaced, an edited one is warned about
 - util: refuse to write or copy through a symlink that leads out of a jail's files
-- letsencrypt: haproxy and haraka hooks keep the private key out of a predictable /tmp file; an unedited installed hook is replaced, an edited one is warned about
 - php: replaces php7, nginx + PHP-FPM for many sites
-- mysql: a reprovision with an empty TOASTER_MYSQL_PASS keeps the root password in the jail's /root/.my.cnf (it looked for my.cnf), and stops rather than generate one that does not match existing data
+- mysql: safer preservation of TOASTER_MYSQL_PASS
 - haraka: deliver authenticated mail to vpopmail aliases (smtp_forward enable_outbound=true)
 - haraka: defer the second route of an inbound alias + mailbox message (qmail-deliverable split=defer)
 - haraka: create dkim.ini with signing enabled; publish config/dkim/<domain>/dns before reprovisioning
 - haraka: set config/me to the toaster hostname
 - vpopmail: deliverabled and vpopmaild run scripts exec without a pipe
 - haraka: let php and wordpress jails relay
+- nginx: server blocks return 404 for dotfiles, .well-known excepted
 - rspamd: keep the admin's config across a reprovision
 - haraka: create and rotate maillog and haraka.log as 640
 - mariadb: upgrade to 12.3 LTS, snapshot data before the upgrade, run mariadb-upgrade
@@ -23,9 +25,6 @@ refer to [https://github.com/msimerson/Mail-Toaster-6/commits/master](https://gi
 - clamav: unofficial sigs and fangfrisch write to /data/db, where clamd loads them
 - clamav: fangfrisch installs py-sqlite3 for the default python, py39 is gone
 - clamav: fangfrisch config and db in /data, refreshed by cron, only keyless providers on
-
-## 2026-11
-
 - TOASTER_PKG_EXTRA adds custom pkg repos to host & jails (#745)
 
 ## 2026-10

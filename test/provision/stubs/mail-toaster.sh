@@ -219,6 +219,7 @@ start_nginx()              { :; }
 test_nginx()               { :; }
 contains()                 { [ "${1#*"$2"}" != "$1" ]; }
 nginx_listen()             { printf '\t\tlisten       %s%s;\n\t\tlisten  [::]:%s%s;\n' "${1:-80}" "${2:+ $2}" "${1:-80}" "${2:+ $2}"; }
+nginx_deny_dotfiles()      { printf '\t\tlocation ~ /\\.(?!well-known/) {\n\t\t\treturn 404;\n\t\t}\n'; }
 
 # MTA include stubs
 configure_mta()            { :; }
