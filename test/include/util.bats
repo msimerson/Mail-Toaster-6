@@ -682,3 +682,76 @@ pkg_cache_root() {
   run sh -c "cd '$_repos' && LC_ALL=C ls *.conf | tail -n1"
   assert_output "MT6_extra.conf"
 }
+
+# --- writes under a jail's mounts ---
+
+_jail_mounts() {
+  export ZFS_DATA_MNT="$BATS_TEST_TMPDIR/data" ZFS_JAIL_MNT="$BATS_TEST_TMPDIR/jails"
+  mkdir -p "$ZFS_DATA_MNT/haraka/config" "$ZFS_DATA_MNT/mysql" "$ZFS_JAIL_MNT/mysql/root" \
+    "$BATS_TEST_TMPDIR/host/etc"
+  echo "host secret" > "$BATS_TEST_TMPDIR/host/etc/passwd"
+}
+
+@test "path_stays_in_jail - a file in the jail's own data" {
+  _jail_mounts
+  path_stays_in_jail "$ZFS_DATA_MNT/haraka/config/me"
+  touch "$ZFS_DATA_MNT/haraka/config/smtp.ini"
+  ln -s smtp.ini "$ZFS_DATA_MNT/haraka/config/alias.ini"
+  path_stays_in_jail "$ZFS_DATA_MNT/haraka/config/alias.ini"
+  path_stays_in_jail "$ZFS_DATA_MNT/haraka/config/new/dir/file"
+}
+
+@test "path_stays_in_jail - a path outside the jail mounts is not its business" {
+  _jail_mounts
+  path_stays_in_jail "$BATS_TEST_TMPDIR/host/etc/passwd"
+}
+
+@test "path_stays_in_jail - refuses a symlink to a host file" {
+  _jail_mounts
+  ln -s "$BATS_TEST_TMPDIR/host/etc/passwd" "$ZFS_DATA_MNT/haraka/config/me"
+  run path_stays_in_jail "$ZFS_DATA_MNT/haraka/config/me"
+  assert_failure
+}
+
+@test "path_stays_in_jail - refuses a directory symlinked out of the jail" {
+  _jail_mounts
+  rm -r "$ZFS_DATA_MNT/haraka/config"
+  ln -s "$BATS_TEST_TMPDIR/host/etc" "$ZFS_DATA_MNT/haraka/config"
+  run path_stays_in_jail "$ZFS_DATA_MNT/haraka/config/smtp.ini"
+  assert_failure
+  run path_stays_in_jail "$ZFS_DATA_MNT/haraka/config/new/smtp.ini"
+  assert_failure
+}
+
+@test "path_stays_in_jail - refuses a symlink into another jail" {
+  _jail_mounts
+  ln -s "$ZFS_DATA_MNT/mysql" "$ZFS_DATA_MNT/haraka/config/db"
+  run path_stays_in_jail "$ZFS_DATA_MNT/haraka/config/db/my.cnf"
+  assert_failure
+}
+
+@test "path_stays_in_jail - refuses a dangling symlinked directory" {
+  _jail_mounts
+  ln -s "$BATS_TEST_TMPDIR/host/nowhere" "$ZFS_DATA_MNT/haraka/config/tls"
+  run path_stays_in_jail "$ZFS_DATA_MNT/haraka/config/tls/key.pem"
+  assert_failure
+}
+
+@test "store_config - refuses to write through a jail's symlink" {
+  _jail_mounts
+  ln -s "$BATS_TEST_TMPDIR/host/etc/passwd" "$ZFS_DATA_MNT/haraka/config/me"
+  run sh -c '. "$1"; echo pwned | store_config "$2" overwrite' _ \
+    "$BATS_TEST_DIRNAME/../../include/util.sh" "$ZFS_DATA_MNT/haraka/config/me"
+  assert_failure
+  run cat "$BATS_TEST_TMPDIR/host/etc/passwd"
+  assert_output "host secret"
+}
+
+@test "preserve_file - refuses to copy a host file the jail linked to" {
+  _jail_mounts
+  export STAGE_MNT="$BATS_TEST_TMPDIR/jails/stage"
+  ln -s "$BATS_TEST_TMPDIR/host/etc/passwd" "$ZFS_JAIL_MNT/mysql/root/.my.cnf"
+  run preserve_file mysql /root/.my.cnf
+  assert_failure
+  assert [ ! -e "$STAGE_MNT/root/.my.cnf" ]
+}

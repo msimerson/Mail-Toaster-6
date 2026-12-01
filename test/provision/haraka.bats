@@ -779,3 +779,47 @@ relay_jails() {
   assert_line "$(get_jail_ip4 php)/32"
   assert_line "$(get_jail_ip4 wordpress)/32"
 }
+
+# --- writes the jail could redirect ---
+
+@test "haraka_ini_default refuses an ini the jail linked to a host file" {
+  echo "host secret" > "$BATS_TEST_TMPDIR/host-file"
+  ln -s "$BATS_TEST_TMPDIR/host-file" "$HARAKA_CONF/smtp_forward.ini"
+
+  run haraka_ini_default smtp_forward.ini enable_outbound true
+  assert_failure
+  run cat "$BATS_TEST_TMPDIR/host-file"
+  assert_output "host secret"
+}
+
+@test "configure_haraka_me refuses a config/me the jail linked to a host file" {
+  export TOASTER_HOSTNAME="mail.example.com"
+  : > "$BATS_TEST_TMPDIR/host-file"
+  ln -s "$BATS_TEST_TMPDIR/host-file" "$HARAKA_CONF/me"
+
+  run configure_haraka_me
+  assert_failure
+  run cat "$BATS_TEST_TMPDIR/host-file"
+  assert_output ""
+}
+
+@test "configure_haraka_relay refuses a relay_acl_allow the jail linked to a host file" {
+  echo "host line" > "$BATS_TEST_TMPDIR/host-file"
+  echo "host line" > "$HARAKA_CONF/relay_acl_allow.mt6"
+  ln -s "$BATS_TEST_TMPDIR/host-file" "$HARAKA_CONF/relay_acl_allow"
+  relay_jails php
+
+  run configure_haraka_relay
+  assert_failure
+  run cat "$BATS_TEST_TMPDIR/host-file"
+  assert_output "host line"
+}
+
+@test "configure_haraka_relay refuses a relay.ini the jail linked to a host file" {
+  ln -s "$BATS_TEST_TMPDIR/host-file" "$HARAKA_CONF/relay.ini"
+  relay_jails php
+
+  run configure_haraka_relay
+  assert_failure
+  [ ! -e "$BATS_TEST_TMPDIR/host-file" ]
+}

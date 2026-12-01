@@ -7,6 +7,8 @@ refer to [https://github.com/msimerson/Mail-Toaster-6/commits/master](https://gi
 
 - letsencrypt: haproxy and haraka hooks keep the private key out of a predictable /tmp
 - le: an unedited installed hook is replaced, an edited one is warned about
+- util: refuse to write or copy through a symlink that leads out of a jail's files
+- letsencrypt: haproxy and haraka hooks keep the private key out of a predictable /tmp file; an unedited installed hook is replaced, an edited one is warned about
 - php: replaces php7, nginx + PHP-FPM for many sites
 - mysql: safer preservation of TOASTER_MYSQL_PASS
 - haraka: deliver authenticated mail to vpopmail aliases (smtp_forward enable_outbound=true)
