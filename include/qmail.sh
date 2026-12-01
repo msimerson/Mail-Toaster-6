@@ -35,6 +35,7 @@ EO_SMTP_RUN
 	chmod 755 "$RUN"
 }
 
+# $2: a syslog tag. A run script piped to logger leaves its daemon running on svc -t
 install_service_log_run()
 {
 	local RUN="$SUP/$1/log/run"
@@ -43,10 +44,17 @@ install_service_log_run()
 	fi
 
 	echo "installing $RUN"
-	cat <<'EO_LOG_RUN' > "$RUN"
+	if [ -n "${2:-}" ]; then
+		cat <<EO_LOG_RUN_SYSLOG > "$RUN"
+#!/bin/sh
+exec /usr/local/bin/setuidgid qmaill /usr/bin/logger -t $2
+EO_LOG_RUN_SYSLOG
+	else
+		cat <<'EO_LOG_RUN' > "$RUN"
 #!/bin/sh
 exec /usr/local/bin/setuidgid qmaill /usr/local/bin/multilog ./main
 EO_LOG_RUN
+	fi
 
 	chmod 755 "$RUN"
 }
@@ -147,8 +155,7 @@ install_service_vpopmaild()
 #!/bin/sh
 PATH=/var/qmail/bin:/usr/local/bin:/usr/bin:/bin
 export PATH
-exec /usr/local/bin/tcpserver -HRD 0.0.0.0 89 /usr/local/vpopmail/bin/vpopmaild 2>&1 | \
-	/usr/bin/logger -t vpopmaild
+exec /usr/local/bin/tcpserver -HRD 0.0.0.0 89 /usr/local/vpopmail/bin/vpopmaild 2>&1
 EO_VPOPMAILD
 }
 
@@ -186,8 +193,7 @@ MAXRAM=150000000
 BIN=/usr/local/bin
 PATH=/usr/local/vpopmail/bin
 export PATH
-exec $BIN/softlimit -m $MAXRAM $BIN/qmail-deliverabled -f 2>&1 | \
-	/usr/bin/logger -t qmd
+exec $BIN/softlimit -m $MAXRAM $BIN/qmail-deliverabled -f 2>&1
 EO_DELIVERABLED
 }
 
@@ -226,8 +232,8 @@ install_supervision()
 
 	install_service_log_run qmail-send
 	install_service_log_run qmail-smtpd
-	install_service_log_run deliverabled
-	install_service_log_run vpopmaild
+	install_service_log_run deliverabled qmd
+	install_service_log_run vpopmaild vpopmaild
 	chmod 755 "$SUP"/*/log/run
 	chown -R qmaill "$SUP"/*/log
 
