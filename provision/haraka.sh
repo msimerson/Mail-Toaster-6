@@ -202,6 +202,91 @@ port=25
 	haraka_ini_default smtp_forward.ini enable_outbound true
 }
 
+# dma in a jail relays through $TOASTER_MSA (include/mta.sh), and Haraka relays
+# only for a client it knows. A jail outside JAIL_ORDERED_LIST resolves by DNS.
+HARAKA_RELAY_JAILS=${HARAKA_RELAY_JAILS-"php wordpress"}
+
+haraka_relay_addresses()
+{
+	local _jail _ip
+	for _jail in $HARAKA_RELAY_JAILS; do
+		if ! _ip=$(get_jail_ip4 "$_jail"); then
+			tell_status "no address for $_jail, it may not relay" >&2
+			continue
+		fi
+		echo "$_ip/32"
+
+		# dma connects over IPv6 when the jail has an address
+		if jail_has_ip6 && _ip=$(get_jail_ip6 "$_jail"); then echo "$_ip/128"; fi
+	done
+}
+
+# The ACL is the admin's lines plus MT6's. The shadow lists the lines MT6 added
+# last time, so the entry of a jail that left HARAKA_RELAY_JAILS, or moved, goes
+# and an entry the admin made is never taken.
+haraka_relay_allow()
+{
+	local _acl="$HARAKA_CONF/relay_acl_allow"
+	local _shadow="$_acl.mt6"
+	local _want _kept="" _added="" _line
+
+	_want=$(haraka_relay_addresses)
+
+	if [ -f "$_acl" ]; then
+		# || [ -n ]: the last line may lack its newline
+		while IFS= read -r _line || [ -n "$_line" ]; do
+			if [ -f "$_shadow" ] && grep -qxF "$_line" "$_shadow"; then continue; fi
+			_kept="$_kept$_line
+"
+		done < "$_acl"
+	fi
+
+	for _line in $_want; do
+		if printf '%s' "$_kept" | grep -qxF "$_line"; then continue; fi
+		_kept="$_kept$_line
+"
+		_added="$_added$_line
+"
+	done
+
+	printf '%s' "$_kept" > "$_acl"
+	printf '%s' "$_added" > "$_shadow"
+}
+
+configure_haraka_relay()
+{
+	if [ -z "$HARAKA_RELAY_JAILS" ]; then
+		# opted out: take back what MT6 allowed
+		if [ -f "$HARAKA_CONF/relay_acl_allow.mt6" ]; then haraka_relay_allow; fi
+		return
+	fi
+
+	tell_status "allowing jails to relay: $HARAKA_RELAY_JAILS"
+
+	# first: a relaying client skips every later connect hook, limit's included
+	if ! grep -qs '^relay$' "$HARAKA_CONF/plugins"; then
+		local _tmp; _tmp=$(mktemp) || exit 1
+		{ echo relay; cat "$HARAKA_CONF/plugins"; } > "$_tmp" || exit 1
+		cat "$_tmp" > "$HARAKA_CONF/plugins"
+		rm -f "$_tmp"
+	fi
+
+	local _ini="$HARAKA_CONF/relay.ini"
+	if [ ! -f "$_ini" ]; then
+		printf '[relay]\nacl=true\n' > "$_ini"
+	elif grep -q '^[;# ]*acl[[:space:]]*=' "$_ini"; then
+		sed_inplace -e 's/^[;# ]*acl[[:space:]]*=.*/acl=true/' "$_ini"
+	elif grep -q '^\[relay\]' "$_ini"; then
+		sed_inplace -e '/^\[relay\]/a\
+acl=true
+' "$_ini"
+	else
+		printf '\n[relay]\nacl=true\n' >> "$_ini"
+	fi
+
+	haraka_relay_allow
+}
+
 configure_haraka_vpopmail()
 {
 	if [ ! -f "$HARAKA_CONF/auth_vpopmaild.ini" ]; then
@@ -737,6 +822,7 @@ configure_haraka()
 	configure_haraka_syslog
 	configure_haraka_vpopmail
 	configure_haraka_smtp_forward
+	configure_haraka_relay
 	configure_haraka_qmail_deliverable
 	configure_haraka_dnsbl
 

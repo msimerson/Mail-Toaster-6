@@ -13,6 +13,7 @@ refer to [https://github.com/msimerson/Mail-Toaster-6/commits/master](https://gi
 - haraka: create dkim.ini with signing enabled; publish config/dkim/<domain>/dns before reprovisioning
 - haraka: set config/me to the toaster hostname
 - vpopmail: deliverabled and vpopmaild run scripts exec without a pipe
+- haraka: let php and wordpress jails relay
 - rspamd: keep the admin's config across a reprovision
 - haraka: create and rotate maillog and haraka.log as 640
 - mariadb: upgrade to 12.3 LTS, snapshot data before the upgrade, run mariadb-upgrade
