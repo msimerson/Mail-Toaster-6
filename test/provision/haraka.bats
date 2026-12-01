@@ -530,11 +530,8 @@ EOF
 
 # --- jails that send mail may relay ---
 
-# $1 overrides the jails, all of which are provisioned
 relay_jails() {
   HARAKA_RELAY_JAILS="${1-"php wordpress"}"
-  local _j
-  for _j in $HARAKA_RELAY_JAILS; do mkdir -p "$ZFS_JAIL_MNT/$_j"; done
 }
 
 @test "configure_haraka_relay enables the relay plugin first, with the ACL on" {
@@ -586,22 +583,33 @@ relay_jails() {
   assert_output "$(get_jail_ip4 joomla)/32"
 }
 
-@test "configure_haraka_relay skips a jail that is not provisioned" {
+@test "configure_haraka_relay allows a jail before it is provisioned" {
   unset PUBLIC_IP6
-  HARAKA_RELAY_JAILS="php wordpress"
-  mkdir -p "$ZFS_JAIL_MNT/wordpress"
+  relay_jails php
 
   configure_haraka_relay
 
   run cat "$HARAKA_CONF/relay_acl_allow"
-  assert_output "$(get_jail_ip4 wordpress)/32"
+  assert_output "$(get_jail_ip4 php)/32"
 }
 
-@test "configure_haraka_relay skips a name outside JAIL_ORDERED_LIST, whatever DNS says" {
-  unset PUBLIC_IP6
-  relay_jails "wordpress elsewhere"
+@test "configure_haraka_relay allows a jail outside JAIL_ORDERED_LIST by its DNS address" {
+  export PUBLIC_IP6="2001:db8::1"
+  relay_jails "wordpress adjacent"
   eval "$(declare -f get_jail_ip4 | sed '1s/get_jail_ip4/list_get_jail_ip4/')"
-  get_jail_ip4() { if [ "$1" = elsewhere ]; then echo "192.0.2.99"; else list_get_jail_ip4 "$1"; fi; }
+  get_jail_ip4() { if [ "$1" = adjacent ]; then echo "192.0.2.99"; else list_get_jail_ip4 "$1"; fi; }
+
+  configure_haraka_relay
+
+  run cat "$HARAKA_CONF/relay_acl_allow"
+  assert_line "$(get_jail_ip4 wordpress)/32"
+  assert_line "192.0.2.99/32"
+  refute_line "/128"
+}
+
+@test "configure_haraka_relay skips a jail without an address" {
+  unset PUBLIC_IP6
+  relay_jails "wordpress nowhere"
 
   configure_haraka_relay
 

@@ -202,26 +202,22 @@ port=25
 	haraka_ini_default smtp_forward.ini enable_outbound true
 }
 
-# dma in a jail relays through $TOASTER_MSA (include/mta.sh). Haraka refuses to
-# relay for a client it does not know, so allow these jails, not the jail
-# network. The connection of a relaying client skips every connect hook after
-# the relay plugin, limit's concurrency and connection-rate checks included.
-# Only limit's rcpt checks (rate_rcpt_sender, rate_rcpt, max_recipients, as set
-# in limit.ini) still apply, unless an earlier rcpt hook returns OK.
+# dma in a jail relays through $TOASTER_MSA (include/mta.sh), and Haraka relays
+# only for a client it knows. A jail outside JAIL_ORDERED_LIST resolves by DNS.
 HARAKA_RELAY_JAILS=${HARAKA_RELAY_JAILS-"php wordpress"}
 
-# The addresses of the provisioned jails in HARAKA_RELAY_JAILS. get_jail_ip4
-# answers for every name in JAIL_ORDERED_LIST, and asks DNS for any other.
 haraka_relay_addresses()
 {
-	local _jail
+	local _jail _ip
 	for _jail in $HARAKA_RELAY_JAILS; do
-		case " $JAIL_ORDERED_LIST " in *" $_jail "*) ;; *) continue ;; esac
-		[ -d "$ZFS_JAIL_MNT/$_jail" ] || continue
+		if ! _ip=$(get_jail_ip4 "$_jail"); then
+			tell_status "no address for $_jail, it may not relay" >&2
+			continue
+		fi
+		echo "$_ip/32"
 
-		echo "$(get_jail_ip4 "$_jail")/32"
 		# dma connects over IPv6 when the jail has an address
-		if jail_has_ip6; then echo "$(get_jail_ip6 "$_jail")/128"; fi
+		if jail_has_ip6 && _ip=$(get_jail_ip6 "$_jail"); then echo "$_ip/128"; fi
 	done
 }
 
@@ -267,7 +263,7 @@ configure_haraka_relay()
 
 	tell_status "allowing jails to relay: $HARAKA_RELAY_JAILS"
 
-	# before the connect plugins, which need to know a relaying client
+	# first: a relaying client skips every later connect hook, limit's included
 	if ! grep -qs '^relay$' "$HARAKA_CONF/plugins"; then
 		local _tmp; _tmp=$(mktemp) || exit 1
 		{ echo relay; cat "$HARAKA_CONF/plugins"; } > "$_tmp" || exit 1
