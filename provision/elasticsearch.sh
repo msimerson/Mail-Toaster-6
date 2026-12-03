@@ -73,8 +73,7 @@ install_elasticsearch7()
 install_elasticsearch8()
 {
 	tell_status "installing Elasticsearch"
-	stage_pkg_install elasticsearch8 openjdk17
-	stage_sysrc elasticsearch_java_home=/usr/local/openjdk17
+	stage_pkg_install elasticsearch8
 
 	create_data_dirs
 
@@ -113,6 +112,25 @@ install_beats()
 	stage_sysrc metricbeat_enable=YES
 }
 
+# On FreeBSD, 8.19+ disables native access (rlimits, syscall filter, zstd)
+# unless jvm.options names where the port installed its native libraries.
+add_native_jvm_options()
+{
+	local _pkg_jvm="$STAGE_MNT/usr/local/etc/elasticsearch/jvm.options"
+	local _data_jvm="$STAGE_MNT/data/etc/jvm.options"
+
+	for _prop in es.nativelibs.path org.elasticsearch.nativeaccess.enableVectorLibrary; do
+		if grep -q "^-D$_prop=" "$_data_jvm"; then continue; fi
+
+		local _line
+		_line=$(grep "^-D$_prop=" "$_pkg_jvm" 2>/dev/null) || _line=""
+		if [ -n "$_line" ]; then
+			tell_status "adding $_line to jvm.options"
+			echo "$_line" >> "$_data_jvm"
+		fi
+	done
+}
+
 configure_elasticsearch()
 {
 	local _conf="$STAGE_MNT/usr/local/etc/elasticsearch/elasticsearch.yml"
@@ -126,6 +144,7 @@ configure_elasticsearch()
 			cp "$STAGE_MNT/usr/local/etc/elasticsearch/jvm.options" "$STAGE_MNT/data/etc/"
 		fi
 	fi
+	add_native_jvm_options
 
 	if [ ! -f "$STAGE_MNT/data/etc/log4j2.properties" ]; then
 		tell_status "installing log4j2.properties"
@@ -198,7 +217,6 @@ start_elasticsearch()
 
 	tell_status "generating a Kibana setup token"
 	echo
-	export ES_JAVA_HOME=/usr/local/openjdk17
 	stage_exec /usr/local/lib/elasticsearch/bin/elasticsearch-create-enrollment-token \
 		--scope kibana --url http://172.16.15.254:9200 \
 		|| echo "ERROR: could not create Kibana enrollment token"
