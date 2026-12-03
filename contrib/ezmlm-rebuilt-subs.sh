@@ -128,7 +128,7 @@ while IFS= read -r subs; do
 		n_ok=$((n_ok + 1))
 	else
 		# rebuild came out wrong -- put the original back, untouched.
-		rm -f "$subs"/*
+		rm -f "${subs:?}"/*
 		cp -Rp "$bkp"/. "$subs"/
 		chown -R "$VUSER" "$subs"
 		echo "WARN  count $before -> $after, RESTORED from backup   $label"
