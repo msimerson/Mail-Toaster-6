@@ -5,6 +5,8 @@ refer to [https://github.com/msimerson/Mail-Toaster-6/commits/master](https://gi
 
 ## 2026-12
 
+- elasticsearch: run on the package's JDK
+- elasticsearch: add ES port's native library options to jvm.options
 - host: warn and pause when PUBLIC_IP6 is not assigned to the public NIC
 - bsd_cache: 3s proxy_connect_timeout, an unreachable upstream address fails over quickly
 
