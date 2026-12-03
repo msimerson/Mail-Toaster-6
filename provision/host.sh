@@ -446,6 +446,20 @@ add_jail_nat()
 	pf_bruteforce_expire
 }
 
+# jails NAT to PUBLIC_IP6, so an address the NIC lacks gets no replies
+warn_if_public_ip6_unassigned()
+{
+	if ifconfig "$1" inet6 2>/dev/null | awk -v ip="$PUBLIC_IP6" '$1 == "inet6" && $2 == ip { found = 1 } END { exit !found }'; then
+		return
+	fi
+
+	echo
+	echo "WARNING: PUBLIC_IP6 $PUBLIC_IP6 is not assigned to $1, jail IPv6 traffic will time out."
+	echo "  Add it to $1 or set PUBLIC_IP6 in mail-toaster.conf to an address $1 has."
+	echo
+	sleep 5
+}
+
 configure_pf_conf()
 {
 	if [ -z "$PUBLIC_NIC" ]; then fatal_err "PUBLIC_NIC unset!"; fi
@@ -453,7 +467,11 @@ configure_pf_conf()
 	local _members="" _nic4="" _nic6=""
 
 	if has_public_ip4; then _members="\$ext_ip4"; _nic4="$PUBLIC_NIC"; fi
-	if has_public_ip6; then _members="${_members:+$_members, }\$ext_ip6"; _nic6="$PUBLIC_NIC"; fi
+	if has_public_ip6; then
+		_members="${_members:+$_members, }\$ext_ip6"
+		_nic6="$PUBLIC_NIC"
+		warn_if_public_ip6_unassigned "$_nic6"
+	fi
 
 	if [ -z "$_members" ]; then
 		fatal_err "no public IPv4 or IPv6 found on $PUBLIC_NIC!"
