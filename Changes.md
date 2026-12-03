@@ -3,6 +3,11 @@
 
 refer to [https://github.com/msimerson/Mail-Toaster-6/commits/master](https://github.com/msimerson/Mail-Toaster-6/commits/master)
 
+## 2026-12
+
+- host: warn and pause when PUBLIC_IP6 is not assigned to the public NIC
+- bsd_cache: 3s proxy_connect_timeout, an unreachable upstream address fails over quickly
+
 ## 2026-11
 
 - letsencrypt: haproxy and haraka hooks keep the private key out of a predictable /tmp

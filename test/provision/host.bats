@@ -20,6 +20,9 @@ setup() {
   store_config() { cat - > "$PF_CONF"; }
   # the stub reports and returns; a real one exits, so stop here either way
   fatal_err()    { echo "FATAL: $*"; exit 1; }
+  sleep()        { echo "SLEPT $*"; }
+  # the NIC holds PUBLIC_IP6 unless a test says otherwise
+  ifconfig()     { printf '\tinet6 %s prefixlen 64\n' "$PUBLIC_IP6"; }
 }
 
 # get_public_ip4/6 return early when the address is already set, as the real
@@ -160,6 +163,56 @@ host_has() {
 
 # ipinfo.io publishes no AAAA, so on an IPv6 only host every one of these
 # lookups fails. Under set -e an unguarded assignment took the host build with it.
+nic_has_ip6() {
+  ifconfig() {
+    echo "vtnet0: flags=1008843<UP,BROADCAST,RUNNING,SIMPLEX,MULTICAST,LOWER_UP> metric 0 mtu 1500"
+    echo "	inet6 fe80::a236:9fff:fe6b:a978%vtnet0 prefixlen 64 scopeid 0x1"
+    echo "	inet6 2001:db8::12 prefixlen 64"
+    echo "	inet6 2001:db8::17 prefixlen 128"
+  }
+}
+
+@test "configure_pf_conf - a PUBLIC_IP6 the NIC lacks is warned about with a pause" {
+  host_has "203.0.113.7" "2001:db8::99"
+  nic_has_ip6
+
+  run configure_pf_conf
+  assert_success
+  assert_output --partial "WARNING: PUBLIC_IP6 2001:db8::99 is not assigned to vtnet0"
+  assert_output --partial "SLEPT 5"
+
+  run cat "$PF_CONF"
+  assert_line 'ext_ip6="2001:db8::99"'
+}
+
+@test "configure_pf_conf - a PUBLIC_IP6 the NIC has passes without a pause" {
+  host_has "203.0.113.7" "2001:db8::17"
+  nic_has_ip6
+
+  run configure_pf_conf
+  assert_success
+  refute_output --partial "WARNING"
+  refute_output --partial "SLEPT"
+}
+
+@test "configure_pf_conf - a PUBLIC_IP6 that prefixes a NIC address is not assigned" {
+  host_has "203.0.113.7" "2001:db8::1"
+  nic_has_ip6
+
+  run configure_pf_conf
+  assert_output --partial "WARNING: PUBLIC_IP6 2001:db8::1 is not assigned"
+}
+
+@test "configure_pf_conf - an IPv4 only host does not look for PUBLIC_IP6" {
+  host_has "203.0.113.7" ""
+  ifconfig() { echo "IFCONFIG $*"; }
+
+  run configure_pf_conf
+  assert_success
+  refute_output --partial "IFCONFIG"
+  refute_output --partial "SLEPT"
+}
+
 @test "lookup_geo_defaults - a failed lookup is not fatal" {
   fetch() { return 1; }
 
