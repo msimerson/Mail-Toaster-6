@@ -414,7 +414,8 @@ start_staged_jail()
 		devfs_ruleset="$JAIL_DEVFS_RULESET" \
 		$JAIL_START_EXTRA
 
-	enable_bsd_cache
+	# base has no pkg yet, and its snapshot must not depend on bsd_cache
+	if [ "$_name" != "base" ]; then enable_bsd_cache; fi
 	configure_pkg_extra "$_path"
 
 	tell_status "updating pkg database"

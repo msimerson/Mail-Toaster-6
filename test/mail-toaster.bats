@@ -442,6 +442,24 @@ unmounted_paths() {
   assert_equal "$(echo "$output" | grep -c devfs_ruleset)" "1"
 }
 
+@test "start_staged_jail - base build leaves bsd_cache alone" {
+  export ZFS_JAIL_MNT="$BATS_TEST_TMPDIR/jails" MT6_ETC="$BATS_TEST_TMPDIR/etc"
+  export STAGE_MNT="$ZFS_JAIL_MNT/stage" JAIL_NET_INTERFACE=lo1
+  export JAIL_DEVFS_RULESET=7 JAIL_START_EXTRA=""
+  tell_status() { :; }
+  jail() { :; }
+  enable_bsd_cache() { echo "enable_bsd_cache"; }
+  pkg() { :; }
+
+  run start_staged_jail base "$ZFS_JAIL_MNT/base-15.1-RELEASE"
+  assert_success
+  refute_output --partial "enable_bsd_cache"
+
+  run start_staged_jail haraka
+  assert_success
+  assert_output --partial "enable_bsd_cache"
+}
+
 @test "start_staged_jail - TOASTER_PKG_EXTRA is in place before pkg update" {
   export ZFS_JAIL_MNT="$BATS_TEST_TMPDIR/jails" MT6_ETC="$BATS_TEST_TMPDIR/etc"
   export STAGE_MNT="$ZFS_JAIL_MNT/stage" JAIL_NET_INTERFACE=lo1

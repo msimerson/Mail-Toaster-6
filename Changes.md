@@ -5,6 +5,7 @@ refer to [https://github.com/msimerson/Mail-Toaster-6/commits/master](https://gi
 
 ## 2026-12
 
+- base: skip bsd_cache setup while building base
 - elasticsearch: run on the package's JDK
 - elasticsearch: add ES port's native library options to jvm.options
 - host: warn and pause when PUBLIC_IP6 is not assigned to the public NIC
