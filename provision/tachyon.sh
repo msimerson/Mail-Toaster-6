@@ -29,7 +29,7 @@ tachyon_release_url()
 
 install_tachyon()
 {
-	install_php "$PHP_VER" "ctype curl dom fileinfo gd iconv intl mbstring pdo_sqlite pecl-APCu pecl-gnupg phar session simplexml sodium tidy xml zip zlib"
+	install_php "$PHP_VER" "ctype curl dom fileinfo filter gd iconv intl mbstring pdo_sqlite pecl-APCu pecl-gnupg phar session simplexml sodium tidy xml zip zlib"
 	install_nginx
 	stage_pkg_install gnupg
 
