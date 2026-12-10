@@ -15,16 +15,66 @@ mt6-include nginx
 
 PHP_VER="84"
 TACHYON_WWW="/usr/local/www/tachyon"
+TACHYON_UPDATE="/usr/local/sbin/tachyon-update.sh"
 
-tachyon_release_url()
+install_tachyon_update()
 {
-	local _base="https://github.com/kimusan/Tachyon/releases"
+	store_exec "$STAGE_MNT$TACHYON_UPDATE" <<'EO_TACHYON_UPDATE'
+#!/bin/sh
 
-	if [ "$TACHYON_VERSION" = "latest" ]; then
-		echo "$_base/latest/download/tachyon-latest.tar.gz"
-	else
-		echo "$_base/download/v$TACHYON_VERSION/tachyon-$TACHYON_VERSION.tar.gz"
+set -e
+umask 022
+
+TACHYON_WWW=${TACHYON_WWW:-/usr/local/www/tachyon}
+_releases="https://github.com/kimusan/Tachyon/releases"
+_version=${1:-latest}
+
+if [ "$_version" = "latest" ]; then
+	_url="$_releases/latest/download/tachyon-latest.tar.gz"
+else
+	_url="$_releases/download/v$_version/tachyon-$_version.tar.gz"
+fi
+
+_tmp=$(mktemp -d "${TMPDIR:-/tmp}/tachyon-update.XXXXXX")
+trap 'rm -rf "$_tmp"' EXIT
+
+fetch -o "$_tmp/tachyon.tar.gz" "$_url"
+mkdir "$_tmp/src"
+tar -xz --no-same-owner -C "$_tmp/src" -f "$_tmp/tachyon.tar.gz"
+
+_new=$(cat "$_tmp/src/data/VERSION")
+if [ ! -d "$_tmp/src/tachyon/v/$_new" ]; then
+	echo "$_url has no tachyon/v/$_new" >&2
+	exit 1
+fi
+
+_installed=""
+if [ -f "$TACHYON_WWW/index.php" ]; then
+	_installed=$(sed -n "s/.*define('APP_VERSION', '\([^']*\)').*/\1/p" "$TACHYON_WWW/index.php")
+fi
+
+if [ "$_new" = "$_installed" ]; then
+	echo "tachyon $_installed is current"
+	exit 0
+fi
+
+echo "installing tachyon $_new"
+
+# index.php names the version directory: the new one goes in before
+# index.php changes, and the old one leaves after.
+mkdir -p "$TACHYON_WWW/tachyon/v"
+rm -rf "$TACHYON_WWW/tachyon/v/$_new"
+mv "$_tmp/src/tachyon/v/$_new" "$TACHYON_WWW/tachyon/v/"
+
+# data/ stays behind and include.php is ours: APP_DATA_FOLDER_PATH is /data
+find "$_tmp/src" -maxdepth 1 -type f ! -name include.php -exec cp {} "$TACHYON_WWW/" \;
+
+for _dir in "$TACHYON_WWW"/tachyon/v/*; do
+	if [ "$(basename "$_dir")" != "$_new" ]; then
+		rm -rf "$_dir"
 	fi
+done
+EO_TACHYON_UPDATE
 }
 
 install_tachyon()
@@ -34,14 +84,8 @@ install_tachyon()
 	stage_pkg_install gnupg
 
 	tell_status "installing tachyon $TACHYON_VERSION"
-	local _tarball="$STAGE_MNT/tmp/tachyon.tar.gz"
-	fetch -o "$_tarball" "$(tachyon_release_url)"
-	mkdir -p "$STAGE_MNT$TACHYON_WWW"
-	tar -xz --no-same-owner -C "$STAGE_MNT$TACHYON_WWW" -f "$_tarball"
-	rm "$_tarball"
-
-	# APP_DATA_FOLDER_PATH points at the persistent /data, the bundled one is unused
-	rm -r "$STAGE_MNT$TACHYON_WWW/data"
+	install_tachyon_update
+	stage_exec "$TACHYON_UPDATE" "$TACHYON_VERSION"
 }
 
 configure_nginx_server()

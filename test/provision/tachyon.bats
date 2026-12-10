@@ -11,46 +11,137 @@ setup() {
   mkdir -p "$STAGE_MNT/tmp" "$ZFS_DATA_MNT/tachyon"
 
   provision_fns tachyon
+
+  store_exec() { mkdir -p "$(dirname "$1")"; cat - > "$1"; chmod 755 "$1"; }
+
+  WWW="$STAGE_MNT/usr/local/www/tachyon"
+  mkdir -p "$BATS_TEST_TMPDIR/bin"
+  cat > "$BATS_TEST_TMPDIR/bin/fetch" <<'EO_FETCH'
+#!/bin/sh
+echo "$3" >> "$BATS_TEST_TMPDIR/fetched"
+if [ ! -f "$BATS_TEST_TMPDIR/tachyon.tar.gz" ]; then exit 1; fi
+cp "$BATS_TEST_TMPDIR/tachyon.tar.gz" "$2"
+EO_FETCH
+  chmod 755 "$BATS_TEST_TMPDIR/bin/fetch"
 }
 
 make_release_tarball() {
-  local _src="$BATS_TEST_TMPDIR/release"
-  mkdir -p "$_src/tachyon/v/9.9.9" "$_src/data"
-  echo "<?php" > "$_src/index.php"
-  echo "<?php" > "$_src/tachyon/v/9.9.9/include.php"
+  local _src="$BATS_TEST_TMPDIR/release-$1"
+  mkdir -p "$_src/tachyon/v/$1" "$_src/data"
+  printf "<?php\n\tdefine('APP_VERSION', '%s');\n" "$1" > "$_src/index.php"
+  echo "<?php" > "$_src/_include.php"
+  echo "<?php" > "$_src/tachyon/v/$1/include.php"
   echo "deny" > "$_src/data/.htaccess"
+  echo "$1" > "$_src/data/VERSION"
   tar -cz -C "$_src" -f "$BATS_TEST_TMPDIR/tachyon.tar.gz" .
 }
 
-@test "tachyon_release_url defaults to the latest release" {
-  run tachyon_release_url
-  assert_output "https://github.com/kimusan/Tachyon/releases/latest/download/tachyon-latest.tar.gz"
+install_release() {
+  make_release_tarball "$1"
+  run_update
+  rm "$BATS_TEST_TMPDIR/tachyon.tar.gz" "$BATS_TEST_TMPDIR/fetched"
 }
 
-@test "tachyon_release_url pins TACHYON_VERSION" {
-  TACHYON_VERSION="4.3.1"
-  run tachyon_release_url
-  assert_output "https://github.com/kimusan/Tachyon/releases/download/v4.3.1/tachyon-4.3.1.tar.gz"
+run_update() {
+  install_tachyon_update
+  run env PATH="$BATS_TEST_TMPDIR/bin:$PATH" TACHYON_WWW="$WWW" TMPDIR="$BATS_TEST_TMPDIR" \
+    sh "$STAGE_MNT$TACHYON_UPDATE" "$@"
 }
 
-@test "install_tachyon unpacks the release into the web root" {
-  make_release_tarball
-  fetch() { cp "$BATS_TEST_TMPDIR/tachyon.tar.gz" "$2"; }
+@test "install_tachyon installs the release with tachyon-update.sh" {
+  stage_exec() { echo "$*" > "$BATS_TEST_TMPDIR/stage_exec"; }
 
   install_tachyon
 
-  [ -f "$STAGE_MNT/usr/local/www/tachyon/index.php" ]
-  [ -f "$STAGE_MNT/usr/local/www/tachyon/tachyon/v/9.9.9/include.php" ]
-  [ ! -e "$STAGE_MNT/usr/local/www/tachyon/data" ]
-  [ ! -e "$STAGE_MNT/tmp/tachyon.tar.gz" ]
+  [ -x "$STAGE_MNT/usr/local/sbin/tachyon-update.sh" ]
+  run cat "$BATS_TEST_TMPDIR/stage_exec"
+  assert_output "/usr/local/sbin/tachyon-update.sh latest"
 }
 
-@test "install_tachyon aborts when the download fails" {
-  run bash -c ". '$BATS_FILE_TMPDIR/tachyon_fns_only.sh'; fetch() { return 1; }; install_tachyon; echo unreachable"
+@test "tachyon-update.sh fetches the latest release by default" {
+  make_release_tarball 9.9.9
+
+  run_update
+
+  assert_success
+  run cat "$BATS_TEST_TMPDIR/fetched"
+  assert_output "https://github.com/kimusan/Tachyon/releases/latest/download/tachyon-latest.tar.gz"
+}
+
+@test "tachyon-update.sh fetches a pinned version" {
+  make_release_tarball 4.3.1
+
+  run_update 4.3.1
+
+  assert_success
+  run cat "$BATS_TEST_TMPDIR/fetched"
+  assert_output "https://github.com/kimusan/Tachyon/releases/download/v4.3.1/tachyon-4.3.1.tar.gz"
+}
+
+@test "tachyon-update.sh unpacks the release into the web root" {
+  make_release_tarball 9.9.9
+
+  run_update
+
+  assert_success
+  assert_output --partial "installing tachyon 9.9.9"
+  [ -f "$WWW/index.php" ]
+  [ -f "$WWW/_include.php" ]
+  [ -f "$WWW/tachyon/v/9.9.9/include.php" ]
+  [ ! -e "$WWW/data" ]
+  run find "$BATS_TEST_TMPDIR" -maxdepth 1 -name 'tachyon-update.*'
+  assert_output ""
+}
+
+@test "tachyon-update.sh replaces the installed version and keeps include.php" {
+  install_release 9.9.8
+  echo "<?php define('APP_DATA_FOLDER_PATH', '/data/');" > "$WWW/include.php"
+  make_release_tarball 9.9.9
+
+  run_update
+
+  assert_success
+  [ -d "$WWW/tachyon/v/9.9.9" ]
+  [ ! -e "$WWW/tachyon/v/9.9.8" ]
+  run cat "$WWW/index.php"
+  assert_output --partial "'9.9.9'"
+  run cat "$WWW/include.php"
+  assert_output --partial "'/data/'"
+}
+
+@test "tachyon-update.sh leaves a current install alone" {
+  install_release 9.9.9
+  touch "$WWW/tachyon/v/9.9.9/marker"
+  make_release_tarball 9.9.9
+
+  run_update
+
+  assert_success
+  assert_output "tachyon 9.9.9 is current"
+  [ -f "$WWW/tachyon/v/9.9.9/marker" ]
+}
+
+@test "tachyon-update.sh aborts and keeps the install when the download fails" {
+  install_release 9.9.8
+
+  run_update
 
   assert_failure
-  refute_output --partial "unreachable"
-  refute_output --partial "not a valid identifier"
+  [ -d "$WWW/tachyon/v/9.9.8" ]
+  run cat "$WWW/index.php"
+  assert_output --partial "'9.9.8'"
+}
+
+@test "tachyon-update.sh rejects a release without its version directory" {
+  make_release_tarball 9.9.9
+  echo "9.9.7" > "$BATS_TEST_TMPDIR/release-9.9.9/data/VERSION"
+  tar -cz -C "$BATS_TEST_TMPDIR/release-9.9.9" -f "$BATS_TEST_TMPDIR/tachyon.tar.gz" .
+
+  run_update
+
+  assert_failure
+  assert_output --partial "no tachyon/v/9.9.7"
+  [ ! -e "$WWW/index.php" ]
 }
 
 @test "set_data_path points Tachyon at the persistent /data" {

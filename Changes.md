@@ -5,6 +5,7 @@ refer to [https://github.com/msimerson/Mail-Toaster-6/commits/master](https://gi
 
 ## 2026-12
 
+- tachyon: install and update with /usr/local/sbin/tachyon-update.sh [version]
 - base: skip bsd_cache setup while building base
 - elasticsearch: run on the package's JDK
 - elasticsearch: add ES port's native library options to jvm.options
