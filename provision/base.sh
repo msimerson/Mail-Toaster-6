@@ -23,8 +23,26 @@ create_base_filesystem()
 	zfs_create_fs "$BASE_VOL"
 }
 
+# A jail cannot change the schg flags on base files, so the in-jail pkg upgrade
+# fails on FreeBSD-runtime. Upgrade the base packages from the host first.
+upgrade_pkgbase()
+{
+	local _repo_dir="$BASE_MNT/usr/local/etc/pkg/repos"
+	local _abi; _abi="FreeBSD:$(uname -r | cut -f1 -d.):$(uname -p)"
+
+	tell_status "upgrading FreeBSD base packages in $BASE_MNT"
+	pkg --rootdir "$BASE_MNT" --repo-conf-dir "$_repo_dir" \
+		-o ABI="$_abi" -o IGNORE_OSVERSION=yes \
+		upgrade -y --repository FreeBSD-base || exit 1
+}
+
 freebsd_update()
 {
+	if [ -f "$BASE_MNT/usr/local/etc/pkg/repos/FreeBSD-base.conf" ]; then
+		upgrade_pkgbase
+		return
+	fi
+
 	if [ "$TOASTER_BASE_METHOD" = "pkgbase" ]; then return; fi
 
 	if [ ! -t 0 ]; then
