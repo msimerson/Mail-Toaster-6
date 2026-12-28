@@ -371,10 +371,27 @@ configure_dhparams()
 	fi
 }
 
+sshguard_drop_maillog()
+{
+	local _conf="${1:-/usr/local/etc/sshguard.conf}"
+
+	if ! grep -qsxF 'FILES="/var/log/auth.log /var/log/maillog"' "$_conf"; then
+		return 1
+	fi
+
+	tell_status "limiting sshguard to auth.log"
+	sed_inplace -e '/^FILES=/ s| /var/log/maillog||' "$_conf"
+}
+
 install_sshguard()
 {
 	if pkg info -e sshguard; then
 		tell_status "sshguard installed"
+		if sshguard_drop_maillog; then
+			if service sshguard status > /dev/null 2>&1; then
+				service sshguard restart
+			fi
+		fi
 		return
 	fi
 
@@ -386,6 +403,9 @@ install_sshguard()
 		-e '/sshg-fw-null/ s/^B/#B/' \
 		-e '/sshg-fw-pf/ s/^#//' \
 		/usr/local/etc/sshguard.conf
+	if ! sshguard_drop_maillog; then
+		tell_status "preserving FILES in sshguard.conf"
+	fi
 
 	tell_status "starting sshguard"
 	sysrc sshguard_enable=YES

@@ -5,6 +5,7 @@ refer to [https://github.com/msimerson/Mail-Toaster-6/commits/master](https://gi
 
 ## 2026-12
 
+- host: sshguard watches auth.log only, skipping DNS lookups of qmail timestamps
 - base: upgrade pkgbase bases built by bsdinstall from the host
 - base: upgrade pkgbase packages from the host #765
 - tachyon: install and update with /usr/local/sbin/tachyon-update.sh [version]
