@@ -5,7 +5,7 @@ refer to [https://github.com/msimerson/Mail-Toaster-6/commits/master](https://gi
 
 ## 2026-12
 
-- base: upgrade pkgbase packages from the host, a jail cannot chflags them
+- base: upgrade pkgbase packages from the host #765
 - tachyon: install and update with /usr/local/sbin/tachyon-update.sh [version]
 - base: skip bsd_cache setup while building base
 - elasticsearch: run on the package's JDK
