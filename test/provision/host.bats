@@ -394,3 +394,84 @@ syslogd_flags() {
   run syslogd_flags
   assert_output ""
 }
+
+SSHGUARD_STOCK='FILES="/var/log/auth.log /var/log/maillog"'
+
+@test "sshguard_drop_maillog - the port's default watches auth.log only" {
+  printf 'THRESHOLD=30\n%s\n' "$SSHGUARD_STOCK" > "$BATS_TEST_TMPDIR/sshguard.conf"
+
+  run sshguard_drop_maillog "$BATS_TEST_TMPDIR/sshguard.conf"
+  assert_success
+
+  run cat "$BATS_TEST_TMPDIR/sshguard.conf"
+  assert_line 'FILES="/var/log/auth.log"'
+  assert_line 'THRESHOLD=30'
+}
+
+@test "sshguard_drop_maillog - a customized FILES is preserved" {
+  local _custom='FILES="/var/log/auth.log /var/log/maillog /var/log/nginx.log"'
+  echo "$_custom" > "$BATS_TEST_TMPDIR/sshguard.conf"
+
+  run sshguard_drop_maillog "$BATS_TEST_TMPDIR/sshguard.conf"
+  assert_failure 1
+
+  run cat "$BATS_TEST_TMPDIR/sshguard.conf"
+  assert_output "$_custom"
+}
+
+@test "sshguard_drop_maillog - a missing sshguard.conf is unchanged, not an error message" {
+  run sshguard_drop_maillog "$BATS_TEST_TMPDIR/absent.conf"
+  assert_failure 1
+  assert_output ""
+}
+
+sshguard_calls() {
+  pkg() {
+    if [ "$1" = info ]; then return "$SSHGUARD_INSTALLED"; fi
+    echo "pkg $*"
+  }
+  sed_inplace() { :; }
+  sysrc()       { echo "sysrc $*"; }
+  sshguard_drop_maillog() { echo "drop_maillog"; return "$SSHGUARD_CHANGED"; }
+  service() {
+    if [ "$2" = status ]; then return "$SSHGUARD_RUNNING"; fi
+    echo "service $*"
+  }
+
+  ( set -e; install_sshguard; echo "completed" )
+}
+
+@test "install_sshguard - a new install drops maillog before sshguard starts" {
+  SSHGUARD_INSTALLED=1 SSHGUARD_CHANGED=0 SSHGUARD_RUNNING=1 run sshguard_calls
+  assert_success
+  assert_output --regexp 'drop_maillog.*service sshguard start.*completed'
+}
+
+@test "install_sshguard - a new install without the stock FILES still starts" {
+  SSHGUARD_INSTALLED=1 SSHGUARD_CHANGED=1 SSHGUARD_RUNNING=1 run sshguard_calls
+  assert_success
+  assert_line "service sshguard start"
+  assert_line "completed"
+}
+
+@test "install_sshguard - an existing install restarts when its config changed" {
+  SSHGUARD_INSTALLED=0 SSHGUARD_CHANGED=0 SSHGUARD_RUNNING=0 run sshguard_calls
+  assert_success
+  assert_line "service sshguard restart"
+}
+
+@test "install_sshguard - an existing install is not restarted when nothing changed" {
+  SSHGUARD_INSTALLED=0 SSHGUARD_CHANGED=1 SSHGUARD_RUNNING=0 run sshguard_calls
+  assert_success
+  assert_line "drop_maillog"
+  refute_line --partial "service sshguard"
+  assert_line "completed"
+}
+
+@test "install_sshguard - a stopped sshguard stays stopped" {
+  SSHGUARD_INSTALLED=0 SSHGUARD_CHANGED=0 SSHGUARD_RUNNING=1 run sshguard_calls
+  assert_success
+  assert_line "drop_maillog"
+  refute_line --partial "service sshguard"
+  assert_line "completed"
+}
