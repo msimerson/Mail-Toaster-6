@@ -5,6 +5,7 @@ refer to [https://github.com/msimerson/Mail-Toaster-6/commits/master](https://gi
 
 ## 2026-12
 
+- jails: disable the FreeBSD-base repo, a jail cannot upgrade base packages
 - host: sshguard watches auth.log only #767
 - base: upgrade pkgbase bases built by bsdinstall from the host
 - base: upgrade pkgbase packages from the host #765

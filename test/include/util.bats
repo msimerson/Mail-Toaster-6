@@ -683,6 +683,32 @@ pkg_cache_root() {
   assert_output "MT6_extra.conf"
 }
 
+@test "disable_pkgbase_repo - overrides the repo files, and TOASTER_PKG_EXTRA overrides it" {
+  local _root; _root=$(pkg_cache_root)
+  local _repos="$_root/usr/local/etc/pkg/repos"
+  export TOASTER_PKG_EXTRA='FreeBSD-base: { enabled: yes }'
+  touch "$_repos/FreeBSD.conf" "$_repos/FreeBSD-base.conf" "$_repos/MT6.conf"
+
+  disable_pkgbase_repo "$_root"
+  configure_pkg_extra "$_root"
+
+  run cat "$_repos/MT6_base.conf"
+  assert_output "FreeBSD-base: { enabled: no }"
+
+  run sh -c "cd '$_repos' && LC_ALL=C ls *.conf | tail -n2"
+  assert_output "MT6_base.conf
+MT6_extra.conf"
+}
+
+@test "disable_pkgbase_repo - a jail without the FreeBSD-base repo is unchanged" {
+  local _root; _root=$(pkg_cache_root)
+  rm -f "$_root/usr/local/etc/pkg/repos/FreeBSD-base.conf"
+
+  disable_pkgbase_repo "$_root"
+
+  [ ! -e "$_root/usr/local/etc/pkg/repos/MT6_base.conf" ]
+}
+
 # --- writes under a jail's mounts ---
 
 _jail_mounts() {

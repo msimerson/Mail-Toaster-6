@@ -212,6 +212,20 @@ $_repo_name: {
 EO_PKG
 }
 
+# A jail cannot change the schg flags on base files, so pkg upgrade fails when it
+# includes base packages. Only clones: some pkg versions refuse
+# `--repository FreeBSD-base` when no repo is enabled, as in a new base.
+disable_pkgbase_repo()
+{
+	local _repo_dir="$1/usr/local/etc/pkg/repos"
+	if [ ! -f "$_repo_dir/FreeBSD-base.conf" ]; then return; fi
+
+	tell_status "disabling FreeBSD-base repository inside jail"
+	store_config "$_repo_dir/MT6_base.conf" "overwrite" <<EO_PKG_BASE
+FreeBSD-base: { enabled: no }
+EO_PKG_BASE
+}
+
 configure_pkg_extra()
 {
 	# pkg reads repos/*.conf alphabetically and a later file overrides an
