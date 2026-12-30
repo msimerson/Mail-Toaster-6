@@ -867,7 +867,7 @@ setup_unprovision_tree() {
   refute_output --regexp '(^| )/$'
 }
 
-@test "create_staged_fs - every jail gets the minimal hosts, not just dns" {
+setup_create_staged_fs() {
   export STAGE_MNT="$BATS_TEST_TMPDIR/stage"
   mkdir -p "$STAGE_MNT/etc"
   printf '127.0.0.1\t\tlocalhost localhost.my.domain\n' > "$STAGE_MNT/etc/hosts"
@@ -882,12 +882,28 @@ setup_unprovision_tree() {
   adopt_jail_host_etc()         { :; }
   install_fstab()               { :; }
   install_pfrule()              { :; }
+}
+
+@test "create_staged_fs - every jail gets the minimal hosts, not just dns" {
+  setup_create_staged_fs
 
   create_staged_fs myjail > /dev/null
 
   run cat "$STAGE_MNT/etc/hosts"
   assert_output --partial "$(get_jail_ip4 dns) dns"
   assert_output --partial "127.0.0.1"
+}
+
+@test "create_staged_fs - a clone of a pkgbase base gets the FreeBSD-base repo disabled" {
+  setup_create_staged_fs
+  local _repos="$STAGE_MNT/usr/local/etc/pkg/repos"
+  mkdir -p "$_repos"
+  echo 'FreeBSD-base: { enabled: yes }' > "$_repos/FreeBSD-base.conf"
+
+  create_staged_fs myjail > /dev/null
+
+  run cat "$_repos/MT6_base.conf"
+  assert_output "FreeBSD-base: { enabled: no }"
 }
 
 @test "stage_setup_tls installs the host pair in the staged /etc/ssl" {

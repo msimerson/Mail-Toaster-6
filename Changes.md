@@ -5,39 +5,40 @@ refer to [https://github.com/msimerson/Mail-Toaster-6/commits/master](https://gi
 
 ## 2026-12
 
+- jails: disable the FreeBSD-base pkg repo #769
 - host: sshguard watches auth.log only #767
-- base: upgrade pkgbase bases built by bsdinstall from the host
+- base: upgrade bsdinstall pkgbase bases from the host #768
 - base: upgrade pkgbase packages from the host #765
-- tachyon: install and update with /usr/local/sbin/tachyon-update.sh [version]
-- base: skip bsd_cache setup while building base
-- elasticsearch: run on the package's JDK
-- elasticsearch: add ES port's native library options to jvm.options
-- host: warn and pause when PUBLIC_IP6 is not assigned to the public NIC
-- bsd_cache: 3s proxy_connect_timeout, an unreachable upstream address fails over quickly
+- tachyon: install and update with tachyon-update.sh #763
+- base: skip bsd_cache setup while building base #761
+- elasticsearch: run on the package's JDK #760
+- elasticsearch: add native library options to jvm.options #760
+- host: warn when PUBLIC_IP6 is not assigned #759
+- bsd_cache: fail over quickly, 3s proxy_connect_timeout #759
 
 ## 2026-11
 
-- letsencrypt: haproxy and haraka hooks keep the private key out of a predictable /tmp
-- le: an unedited installed hook is replaced, an edited one is warned about
-- util: refuse to write or copy through a symlink that leads out of a jail's files
-- php: replaces php7, nginx + PHP-FPM for many sites
-- mysql: safer preservation of TOASTER_MYSQL_PASS
-- haraka: deliver authenticated mail to vpopmail aliases (smtp_forward enable_outbound=true)
-- haraka: defer the second route of an inbound alias + mailbox message (qmail-deliverable split=defer)
-- haraka: create dkim.ini with signing enabled; publish config/dkim/<domain>/dns before reprovisioning
-- haraka: set config/me to the toaster hostname
-- vpopmail: deliverabled and vpopmaild run scripts exec without a pipe
-- haraka: let php and wordpress jails relay
-- nginx: server blocks return 404 for dotfiles, .well-known excepted
-- rspamd: keep the admin's config across a reprovision
-- haraka: create and rotate maillog and haraka.log as 640
-- mariadb: upgrade to 12.3 LTS, snapshot data before the upgrade, run mariadb-upgrade
-- mysql: drop innodb_file_per_table and innodb_checksum_algorithm=none from extra.cnf
-- clamav: unofficial sigs install gsed, which the script requires on FreeBSD
-- clamav: unofficial sigs and fangfrisch write to /data/db, where clamd loads them
-- clamav: fangfrisch installs py-sqlite3 for the default python, py39 is gone
-- clamav: fangfrisch config and db in /data, refreshed by cron, only keyless providers on
-- TOASTER_PKG_EXTRA adds custom pkg repos to host & jails (#745)
+- letsencrypt: keep the private key out of predictable /tmp #751
+- letsencrypt: update unedited hooks, warn about edited ones #751
+- util: refuse to write through a symlink out of a jail #757
+- php: replaces php7, nginx + PHP-FPM for many sites #750
+- mysql: safer preservation of TOASTER_MYSQL_PASS #749
+- haraka: deliver authenticated mail to vpopmail aliases #747
+- haraka: defer second route of alias + mailbox messages #747
+- haraka: DKIM signs, publish its dns before reprovisioning #747
+- haraka: set config/me to the toaster hostname #747
+- vpopmail: run scripts exec without a pipe #755
+- haraka: let php and wordpress jails relay #753
+- nginx: return 404 for dotfiles, except .well-known #758
+- rspamd: keep the admin's config across a reprovision #752
+- haraka: create and rotate maillog and haraka.log as 640 #754
+- mariadb: upgrade to 12.3 LTS, snapshot data first #741
+- mysql: drop two innodb settings from extra.cnf #741
+- clamav: unofficial sigs install gsed #742
+- clamav: unofficial sigs and fangfrisch write to /data/db #742
+- clamav: fangfrisch uses the default python's py-sqlite3 #742
+- clamav: fangfrisch runs from cron, keyless providers only #742
+- pkg: TOASTER_PKG_EXTRA adds custom repos to host & jails #745
 
 ## 2026-10
 
