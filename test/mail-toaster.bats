@@ -337,6 +337,27 @@ setup_fstab_tree() {
   rm -rf "$tmpdir"
 }
 
+@test "configure_pkgbase_repo names the branch and bootstraps missing signing keys" {
+  local dest="$BATS_TEST_TMPDIR/dest"
+  export FBSD_REL_VER="99.1-RELEASE"
+  export TOASTER_BASE_PKG_BRANCH=""
+
+  uname() { case "$1" in -r) echo "99.1-RELEASE-p8" ;; -p) echo amd64 ;; *) command uname "$@" ;; esac; }
+  pkg() { echo "$*" >> "$BATS_TEST_TMPDIR/pkg.args"; }
+
+  run configure_pkgbase_repo "$dest"
+  assert_success
+
+  run cat "$dest/usr/local/etc/pkg/repos/FreeBSD-base.conf"
+  assert_output --partial 'pkg+https://pkg.freebsd.org/${ABI}/base_release_1"'
+  assert_output --partial 'fingerprints: "/usr/share/keys/pkgbase-99"'
+
+  run cat "$BATS_TEST_TMPDIR/pkg.args"
+  assert_output --partial "--rootdir $dest"
+  assert_output --partial "add -f https://pkg.freebsd.org/FreeBSD:99:amd64/base_release_1/FreeBSD-pkg-bootstrap-99.1.pkg"
+  refute_output --partial "install"
+}
+
 @test "stage_fbsd_pkgbase honors TOASTER_BASE_PKG_BRANCH override" {
   local tmpdir; tmpdir=$(mktemp -d)
   export FBSD_REL_VER="15.0-RELEASE"

@@ -132,6 +132,7 @@ fstab_add_mount()          { :; }
 
 # Stage operations
 stage_fbsd_package()       { :; }
+configure_pkgbase_repo()   { :; }
 stage_fbsd_pkgbase()       { :; }
 stage_pkg_install()        { :; }
 stage_port_install()       { :; }
