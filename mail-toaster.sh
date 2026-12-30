@@ -611,10 +611,9 @@ stage_fbsd_package()
 	echo "done"
 }
 
-stage_fbsd_pkgbase()
+configure_pkgbase_repo()
 {
-	local _dest="$2"
-	if [ -z "$_dest" ]; then _dest="$STAGE_MNT"; fi
+	local _dest="$1"
 
 	local _abi _major _minor _rel _branch _fingerprints _repo_dir
 	_major="$(uname -r | cut -f1 -d.)"
@@ -631,7 +630,8 @@ stage_fbsd_pkgbase()
 		*)              _fingerprints="/usr/share/keys/pkg" ;;
 	esac
 
-	# persisted so the base jail can later update its base with `pkg upgrade`
+	# The stock FreeBSD-base URL ends in ${VERSION_MINOR}, which pkg expands to 0
+	# when ABI is set to FreeBSD:<major>:<arch>, so name the branch explicitly.
 	_repo_dir="$_dest/usr/local/etc/pkg/repos"
 	mkdir -p "$_repo_dir"
 	store_config "$_repo_dir/FreeBSD-base.conf" "overwrite" <<EO_BASE_REPO
@@ -657,9 +657,19 @@ EO_BASE_REPO
 				add -f "https://pkg.freebsd.org/${_abi}/${_branch}/FreeBSD-pkg-bootstrap-${_rel}.pkg" || exit
 		fi
 	fi
+}
 
-	tell_status "installing FreeBSD base packages ($_branch, $_abi) to $_dest"
-	pkg --rootdir "$_dest" --repo-conf-dir "$_repo_dir" \
+stage_fbsd_pkgbase()
+{
+	local _dest="$2"
+	if [ -z "$_dest" ]; then _dest="$STAGE_MNT"; fi
+
+	local _abi; _abi="FreeBSD:$(uname -r | cut -f1 -d.):$(uname -p)"
+
+	configure_pkgbase_repo "$_dest"
+
+	tell_status "installing FreeBSD base packages ($_abi) to $_dest"
+	pkg --rootdir "$_dest" --repo-conf-dir "$_dest/usr/local/etc/pkg/repos" \
 		-o ABI="$_abi" -o IGNORE_OSVERSION=yes \
 		install -y --repository FreeBSD-base FreeBSD-set-base-jail FreeBSD-set-devel || exit
 	echo "done"
