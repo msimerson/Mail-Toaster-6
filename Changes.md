@@ -5,16 +5,16 @@ refer to [https://github.com/msimerson/Mail-Toaster-6/commits/master](https://gi
 
 ## 2026-12
 
-- jails: disable the FreeBSD-base repo, a jail cannot upgrade base packages
+- jails: disable the FreeBSD-base pkg repo #769
 - host: sshguard watches auth.log only #767
-- base: upgrade pkgbase bases built by bsdinstall from the host
+- base: upgrade bsdinstall pkgbase bases from the host #768
 - base: upgrade pkgbase packages from the host #765
-- tachyon: install and update with /usr/local/sbin/tachyon-update.sh [version]
-- base: skip bsd_cache setup while building base
-- elasticsearch: run on the package's JDK
-- elasticsearch: add ES port's native library options to jvm.options
-- host: warn and pause when PUBLIC_IP6 is not assigned to the public NIC
-- bsd_cache: 3s proxy_connect_timeout, an unreachable upstream address fails over quickly
+- tachyon: install and update with tachyon-update.sh #763
+- base: skip bsd_cache setup while building base #761
+- elasticsearch: run on the package's JDK #760
+- elasticsearch: add native library options to jvm.options #760
+- host: warn when PUBLIC_IP6 is not assigned #759
+- bsd_cache: fail over quickly, 3s proxy_connect_timeout #759
 
 ## 2026-11
 
